@@ -17,6 +17,9 @@ function taoCauHinhDb(coTenDb = true) {
   if (coTenDb) {
     cfg.database = process.env.DB_NAME || 'QuanLySpaDB';
   }
+  if (process.env.DB_SSL === 'true') {
+    cfg.ssl = { rejectUnauthorized: false };
+  }
   return cfg;
 }
 
