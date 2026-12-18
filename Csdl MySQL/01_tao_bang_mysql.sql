@@ -1,0 +1,193 @@
+-- =========================================================================
+-- KỊCH BẢN TẠO CƠ SỞ DỮ LIỆU MYSQL: HỆ THỐNG QUẢN LÝ TIỆM SPA (LUMINA SPA)
+-- Hệ quản trị: MySQL 8.0+ / MariaDB 10.4+
+-- Ghi chú: An toàn khi chạy trực tiếp trên MySQL Workbench, phpMyAdmin hoặc CLI.
+-- =========================================================================
+
+CREATE DATABASE IF NOT EXISTS QuanLySpaDB
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE QuanLySpaDB;
+
+-- 1. Bảng Nhân Viên (Quản lý, Lễ tân, Kỹ thuật viên, Kho)
+CREATE TABLE IF NOT EXISTS NhanVien (
+  MaNV INT AUTO_INCREMENT PRIMARY KEY,
+  HoTen VARCHAR(100) NOT NULL,
+  SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
+  TenDangNhap VARCHAR(50) NOT NULL UNIQUE,
+  Email VARCHAR(150) NULL UNIQUE,
+  MatKhauHash VARCHAR(255) NOT NULL,
+  ChucVu VARCHAR(20) NOT NULL DEFAULT 'LeTan',
+  ChuyenMon VARCHAR(120) NULL,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1,
+  NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT CHK_NhanVien_ChucVu CHECK (ChucVu IN ('QuanLy', 'LeTan', 'KyThuatVien', 'Kho'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Bảng Khách Hàng / Hội Viên
+CREATE TABLE IF NOT EXISTS KhachHang (
+  MaKH INT AUTO_INCREMENT PRIMARY KEY,
+  HoTen VARCHAR(100) NOT NULL,
+  SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
+  DiemTichLuy INT NOT NULL DEFAULT 0,
+  HangThe VARCHAR(20) NOT NULL DEFAULT 'Thuong',
+  GhiChuDa VARCHAR(255) NULL,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1,
+  NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT CHK_KhachHang_Diem CHECK (DiemTichLuy >= 0),
+  CONSTRAINT CHK_KhachHang_HangThe CHECK (HangThe IN ('Thuong', 'Bac', 'Vang'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Bảng Nhóm Dịch Vụ Spa
+CREATE TABLE IF NOT EXISTS NhomDichVu (
+  MaNhom INT AUTO_INCREMENT PRIMARY KEY,
+  TenNhom VARCHAR(100) NOT NULL UNIQUE,
+  MoTa VARCHAR(255) NULL,
+  ThuTuHienThi INT NOT NULL DEFAULT 0,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. Bảng Dịch Vụ / Liệu Trình
+CREATE TABLE IF NOT EXISTS DichVu (
+  MaDV INT AUTO_INCREMENT PRIMARY KEY,
+  MaNhom INT NOT NULL,
+  TenDV VARCHAR(150) NOT NULL,
+  MoTa VARCHAR(500) NULL,
+  DonGia DECIMAL(18, 0) NOT NULL,
+  ThoiLuongMacDinh INT NOT NULL DEFAULT 45,
+  PhuThu60Phut DECIMAL(18, 0) NOT NULL DEFAULT 120000,
+  PhuThu90Phut DECIMAL(18, 0) NOT NULL DEFAULT 250000,
+  HinhAnh VARCHAR(500) NULL,
+  LaNoiBat TINYINT(1) NOT NULL DEFAULT 0,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1,
+  NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT FK_DichVu_NhomDichVu FOREIGN KEY (MaNhom) REFERENCES NhomDichVu(MaNhom),
+  CONSTRAINT CHK_DichVu_DonGia CHECK (DonGia >= 0),
+  CONSTRAINT CHK_DichVu_ThoiLuong CHECK (ThoiLuongMacDinh IN (45, 60, 90))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Bảng Dịch Vụ Cộng Thêm (Add-on)
+CREATE TABLE IF NOT EXISTS DichVuCongThem (
+  MaCongThem INT AUTO_INCREMENT PRIMARY KEY,
+  TenCongThem VARCHAR(120) NOT NULL UNIQUE,
+  GiaCongThem DECIMAL(18, 0) NOT NULL,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1,
+  CONSTRAINT CHK_CongThem_Gia CHECK (GiaCongThem >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. Bảng Phòng / Giường Dịch Vụ
+CREATE TABLE IF NOT EXISTS PhongDichVu (
+  MaPhong INT AUTO_INCREMENT PRIMARY KEY,
+  TenPhong VARCHAR(80) NOT NULL UNIQUE,
+  LoaiPhong VARCHAR(50) NOT NULL DEFAULT 'TieuChuan',
+  TrangThaiPhong VARCHAR(20) NOT NULL DEFAULT 'SanSang',
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1,
+  CONSTRAINT CHK_Phong_TrangThai CHECK (TrangThaiPhong IN ('SanSang', 'DangPhucVu', 'BaoTri'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. Bảng Lịch Hẹn & Phiếu Dịch Vụ
+CREATE TABLE IF NOT EXISTS LichHenPhieuDichVu (
+  MaPhieu INT AUTO_INCREMENT PRIMARY KEY,
+  MaHienThi VARCHAR(30) NOT NULL UNIQUE,
+  MaLeTan INT NULL,
+  MaKTV INT NULL,
+  MaKH INT NULL,
+  MaPhong INT NULL,
+  HinhThuc VARCHAR(20) NOT NULL DEFAULT 'TaiQuay',
+  ThoiGianHen DATETIME NULL,
+  TamTinh DECIMAL(18, 0) NOT NULL DEFAULT 0,
+  DiemSuDung INT NOT NULL DEFAULT 0,
+  TienGiamDiem DECIMAL(18, 0) NOT NULL DEFAULT 0,
+  TongTien DECIMAL(18, 0) NOT NULL DEFAULT 0,
+  TrangThai VARCHAR(30) NOT NULL DEFAULT 'ChoXacNhan',
+  GhiChu VARCHAR(300) NULL,
+  NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT FK_Phieu_LeTan FOREIGN KEY (MaLeTan) REFERENCES NhanVien(MaNV),
+  CONSTRAINT FK_Phieu_KTV FOREIGN KEY (MaKTV) REFERENCES NhanVien(MaNV),
+  CONSTRAINT FK_Phieu_KhachHang FOREIGN KEY (MaKH) REFERENCES KhachHang(MaKH),
+  CONSTRAINT FK_Phieu_Phong FOREIGN KEY (MaPhong) REFERENCES PhongDichVu(MaPhong),
+  CONSTRAINT CHK_Phieu_HinhThuc CHECK (HinhThuc IN ('TaiQuay', 'DatLichTruoc')),
+  CONSTRAINT CHK_Phieu_TrangThai CHECK (TrangThai IN ('ChoXacNhan', 'DaCheckIn', 'DangThucHien', 'HoanThanh', 'DaHuy')),
+  CONSTRAINT CHK_Phieu_TongTien CHECK (TongTien >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Bảng Chi Tiết Dịch Vụ Trong Phiếu
+CREATE TABLE IF NOT EXISTS ChiTietDichVu (
+  MaChiTiet INT AUTO_INCREMENT PRIMARY KEY,
+  MaPhieu INT NOT NULL,
+  MaDV INT NOT NULL,
+  ThoiLuong INT NOT NULL DEFAULT 60,
+  SoLuong INT NOT NULL DEFAULT 1,
+  LucTay VARCHAR(20) NOT NULL DEFAULT 'Vua',
+  TinhDau VARCHAR(60) NOT NULL DEFAULT 'Oải hương',
+  DonGia DECIMAL(18, 0) NOT NULL,
+  ThanhTien DECIMAL(18, 0) NOT NULL,
+  GhiChuDichVu VARCHAR(200) NULL,
+  CONSTRAINT FK_ChiTietDV_Phieu FOREIGN KEY (MaPhieu) REFERENCES LichHenPhieuDichVu(MaPhieu) ON DELETE CASCADE,
+  CONSTRAINT FK_ChiTietDV_DichVu FOREIGN KEY (MaDV) REFERENCES DichVu(MaDV),
+  CONSTRAINT CHK_ChiTietDV_ThoiLuong CHECK (ThoiLuong IN (45, 60, 90)),
+  CONSTRAINT CHK_ChiTietDV_SoLuong CHECK (SoLuong > 0),
+  CONSTRAINT CHK_ChiTietDV_LucTay CHECK (LucTay IN ('Nhe', 'Vua', 'Manh'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. Bảng Chi Tiết Dịch Vụ Cộng Thêm (Add-on)
+CREATE TABLE IF NOT EXISTS ChiTietCongThem (
+  MaChiTiet INT NOT NULL,
+  MaCongThem INT NOT NULL,
+  SoLuong INT NOT NULL DEFAULT 1,
+  DonGiaCongThem DECIMAL(18, 0) NOT NULL,
+  PRIMARY KEY (MaChiTiet, MaCongThem),
+  CONSTRAINT FK_CTCongThem_ChiTiet FOREIGN KEY (MaChiTiet) REFERENCES ChiTietDichVu(MaChiTiet) ON DELETE CASCADE,
+  CONSTRAINT FK_CTCongThem_CongThem FOREIGN KEY (MaCongThem) REFERENCES DichVuCongThem(MaCongThem),
+  CONSTRAINT CHK_CTCongThem_SoLuong CHECK (SoLuong > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 10. Bảng Thanh Toán (1-1 với Phiếu Dịch Vụ)
+CREATE TABLE IF NOT EXISTS ThanhToan (
+  MaTT INT AUTO_INCREMENT PRIMARY KEY,
+  MaPhieu INT NOT NULL UNIQUE,
+  PhuongThuc VARCHAR(20) NOT NULL DEFAULT 'TienMat',
+  SoTien DECIMAL(18, 0) NOT NULL,
+  TrangThaiTT VARCHAR(20) NOT NULL DEFAULT 'ChuaThanhToan',
+  NgayThanhToan DATETIME NULL,
+  CONSTRAINT FK_ThanhToan_Phieu FOREIGN KEY (MaPhieu) REFERENCES LichHenPhieuDichVu(MaPhieu) ON DELETE CASCADE,
+  CONSTRAINT CHK_ThanhToan_PhuongThuc CHECK (PhuongThuc IN ('TienMat', 'ChuyenKhoan', 'The')),
+  CONSTRAINT CHK_ThanhToan_TrangThai CHECK (TrangThaiTT IN ('ChuaThanhToan', 'DaThanhToan'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. Bảng Nhà Cung Cấp Mỹ Phẩm & Vật Tư
+CREATE TABLE IF NOT EXISTS NhaCungCap (
+  MaNCC INT AUTO_INCREMENT PRIMARY KEY,
+  TenNCC VARCHAR(150) NOT NULL UNIQUE,
+  SoDienThoai VARCHAR(15) NOT NULL,
+  DiaChi VARCHAR(255) NULL,
+  TrangThai TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. Bảng Mỹ Phẩm & Vật Tư Tồn Kho
+CREATE TABLE IF NOT EXISTS MyPhamVatTu (
+  MaSP INT AUTO_INCREMENT PRIMARY KEY,
+  MaNCC INT NOT NULL,
+  TenSP VARCHAR(150) NOT NULL UNIQUE,
+  SoLuongTon DECIMAL(18, 2) NOT NULL DEFAULT 0,
+  DonViTinh VARCHAR(30) NOT NULL,
+  MucCanhBao DECIMAL(18, 2) NOT NULL DEFAULT 5,
+  NgayCapNhat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT FK_MyPham_NCC FOREIGN KEY (MaNCC) REFERENCES NhaCungCap(MaNCC),
+  CONSTRAINT CHK_MyPham_Ton CHECK (SoLuongTon >= 0),
+  CONSTRAINT CHK_MyPham_CanhBao CHECK (MucCanhBao >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Bảng Đánh Giá Dịch Vụ (1-1 với Phiếu đã Hoàn thành)
+CREATE TABLE IF NOT EXISTS DanhGiaDichVu (
+  MaDanhGia INT AUTO_INCREMENT PRIMARY KEY,
+  MaPhieu INT NOT NULL UNIQUE,
+  TenKhach VARCHAR(120) NOT NULL,
+  TenDichVu VARCHAR(150) NULL,
+  SoSao TINYINT NOT NULL DEFAULT 5,
+  NoiDung VARCHAR(500) NOT NULL,
+  NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT FK_DanhGia_Phieu FOREIGN KEY (MaPhieu) REFERENCES LichHenPhieuDichVu(MaPhieu) ON DELETE CASCADE,
+  CONSTRAINT CHK_DanhGia_Sao CHECK (SoSao BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
